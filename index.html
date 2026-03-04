@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gaming Stall Manager</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @keyframes pulse-slow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        .animate-pulse-slow {
+            animation: pulse-slow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        /* Custom scrollbar for webkit */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans antialiased min-h-screen relative overflow-x-hidden">
+
+    <!-- 1. Loading Screen -->
+    <div id="loading-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="animate-pulse flex flex-col items-center w-full max-w-2xl">
+            <i data-lucide="gamepad-2" class="w-12 h-12 mb-4 text-indigo-500"></i>
+            <div id="loading-text" class="text-xl w-full text-center">Loading Stall Manager...</div>
+        </div>
+    </div>
+
+    <!-- 3. Main Application -->
+    <div id="main-app" class="hidden p-4 md:p-6 lg:p-8 relative">
+        
+        <!-- Hidden Secret Button for History in Top Right Corner -->
+        <div id="btn-secret-history" class="fixed top-0 right-0 w-24 h-24 z-40 cursor-default"></div>
+
+        <!-- Hidden Secret Button for Revenue in Bottom Right Corner -->
+        <div id="btn-secret-revenue" class="fixed bottom-0 right-0 w-24 h-24 z-40 cursor-default"></div>
+
+        <!-- Header -->
+        <header class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center mb-8 gap-4 bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700">
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-indigo-600 rounded-xl">
+                    <i data-lucide="gamepad-2" class="w-8 h-8 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold text-white tracking-tight">Gaming Stall Manager</h1>
+                    <p class="text-slate-400 text-sm">Real-time session tracking</p>
+                </div>
+            </div>
+        </header>
+
+        <div id="app-error" class="hidden max-w-7xl mx-auto mb-6 p-4 bg-red-900/50 border border-red-500 rounded-xl text-red-200 flex items-start gap-3">
+            <i data-lucide="alert-circle" class="w-6 h-6 mt-0.5 shrink-0"></i>
+            <p id="app-error-msg" class="text-sm md:text-base"></p>
+        </div>
+
+        <!-- Grid Layout for Stations -->
+        <main id="stations-grid" class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Stations will be dynamically injected here -->
+        </main>
+    </div>
+
+    <!-- Modals -->
+
+    <!-- Add Session Modal -->
+    <div id="modal-add" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden transform transition-all">
+            <div id="modal-add-header" class="p-4 flex items-center gap-2">
+                <i data-lucide="play" class="w-5 h-5 text-white"></i>
+                <h3 id="modal-add-title" class="text-xl font-bold text-white"></h3>
+            </div>
+            <form id="form-add-session" class="p-6">
+                <div class="mb-5">
+                    <label class="block text-sm font-medium text-slate-400 mb-2">Player Name / Identifier</label>
+                    <input type="text" id="input-player-name" required placeholder="e.g. John or 'Red Shirt'" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all" />
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-slate-400 mb-2">Select Duration</label>
+                    <div id="plan-options" class="space-y-2">
+                        <!-- Radio buttons injected here -->
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-2 border-t border-slate-700">
+                    <button type="button" id="btn-close-add" class="flex-1 py-3 px-4 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-xl transition-colors">Cancel</button>
+                    <button type="submit" class="flex-1 py-3 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20">
+                        <i data-lucide="play" class="w-4 h-4"></i> Start Timer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Secret Revenue Modal -->
+    <div id="modal-revenue" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-8 max-w-sm w-full shadow-2xl text-center">
+            <i data-lucide="coins" class="w-12 h-12 text-yellow-500 mx-auto mb-4"></i>
+            <h2 class="text-xl text-slate-400 font-bold mb-2 uppercase tracking-widest">Total Revenue (Active Sessions)</h2>
+            <p id="revenue-display" class="text-6xl font-black text-green-400 mb-8">₹0</p>
+            <button id="btn-close-revenue" class="w-full py-4 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl transition-colors text-lg">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <!-- Secret History Modal -->
+    <div id="modal-history" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 max-w-2xl w-full shadow-2xl flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center mb-6 pb-4 border-b border-slate-700">
+                <h2 class="text-2xl text-white font-bold flex items-center gap-2">
+                    <i data-lucide="history" class="w-6 h-6 text-indigo-400"></i> Session History
+                </h2>
+                <button id="btn-close-history" class="text-slate-400 hover:text-white transition-colors p-2 bg-slate-700/50 rounded-lg">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <div id="history-list" class="flex-1 overflow-y-auto space-y-3 pr-2">
+                <!-- History items injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, doc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase Config ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvEKq4aZfoPff8RhRkb8EBzksVmjyajIo",
+            authDomain: "stall-a87a1.firebaseapp.com",
+            projectId: "stall-a87a1",
+            storageBucket: "stall-a87a1.firebasestorage.app",
+            messagingSenderId: "833878170674",
+            appId: "1:833878170674:web:ffdd4687828c5d6f53f02b",
+            measurementId: "G-3DPY3VFK2B"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        
+        // Handle custom environments or fallback
+        const appIdentifier = typeof window.__app_id !== 'undefined' ? window.__app_id : 'default-app-id';
+
+        // --- Stall Configuration ---
+        const STATIONS = {
+            PS5: {
+                id: 'PS5', title: "🎮 PS5 (2 Players)", color: "bg-blue-600",
+                plans: [
+                    { label: "15 minutes", price: 139, timeMs: 15 * 60 * 1000 },
+                    { label: "30 minutes", price: 199, timeMs: 30 * 60 * 1000 },
+                    { label: "1 hour", price: 319, timeMs: 60 * 60 * 1000 }
+                ]
+            },
+            RACING: {
+                id: 'RACING', title: "🏎 PS5 Racing Simulator", color: "bg-red-600",
+                plans: [
+                    { label: "15 minutes", price: 179, timeMs: 15 * 60 * 1000 },
+                    { label: "30 minutes", price: 259, timeMs: 30 * 60 * 1000 },
+                    { label: "1 hour", price: 399, timeMs: 60 * 60 * 1000 }
+                ]
+            },
+            FIFA: {
+                id: 'FIFA', title: "⚽ FIFA Matches", color: "bg-green-600",
+                plans: [
+                    { label: "1 Match (12 mins)", price: 149, timeMs: 12 * 60 * 1000 },
+                    { label: "30 minutes", price: 239, timeMs: 30 * 60 * 1000 }
+                ]
+            },
+            VR: {
+                id: 'VR', title: "🥽 VR Experience (Oculus)", color: "bg-purple-600",
+                plans: [
+                    { label: "10 minutes", price: 149, timeMs: 10 * 60 * 1000 },
+                    { label: "15 minutes", price: 219, timeMs: 15 * 60 * 1000 },
+                    { label: "30 minutes", price: 349, timeMs: 30 * 60 * 1000 }
+                ]
+            }
+        };
+
+        // --- Global State ---
+        let currentUser = null;
+        let sessions = [];
+        let historySessions = [];
+        let totalRevenue = 0;
+        let selectedStationId = null;
+        let unsubscribeSnapshot = null;
+        let timerInterval = null;
+
+        // --- DOM Elements ---
+        const screens = {
+            loading: document.getElementById('loading-screen'),
+            main: document.getElementById('main-app')
+        };
+        const modals = {
+            add: document.getElementById('modal-add'),
+            revenue: document.getElementById('modal-revenue'),
+            history: document.getElementById('modal-history')
+        };
+        const elements = {
+            appError: document.getElementById('app-error'),
+            appErrorMsg: document.getElementById('app-error-msg'),
+            stationsGrid: document.getElementById('stations-grid'),
+            revenueDisplay: document.getElementById('revenue-display'),
+            historyList: document.getElementById('history-list'),
+            planOptions: document.getElementById('plan-options'),
+            playerName: document.getElementById('input-player-name'),
+            modalAddTitle: document.getElementById('modal-add-title'),
+            modalAddHeader: document.getElementById('modal-add-header'),
+            loadingText: document.getElementById('loading-text')
+        };
+
+        // --- Utility Functions ---
+        function showScreen(screenName) {
+            Object.values(screens).forEach(s => s.classList.add('hidden'));
+            if(screens[screenName]) screens[screenName].classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function showError(msg) {
+            elements.appErrorMsg.innerHTML = msg;
+            elements.appError.classList.remove('hidden');
+            setTimeout(() => elements.appError.classList.add('hidden'), 5000);
+        }
+
+        function formatTimeRemaining(endTime, nowTime) {
+            const remainingMs = endTime - nowTime;
+            if (remainingMs <= 0) return "00:00";
+            
+            const totalSeconds = Math.floor(remainingMs / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            
+            return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function formatStartTime(ms) {
+            return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatDate(ms) {
+            return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        // --- Core Application Logic ---
+
+        // 1. Render Stations and Sessions List
+        function renderStations() {
+            let html = '';
+            let calcRevenue = 0;
+            const now = Date.now();
+
+            for (const [key, station] of Object.entries(STATIONS)) {
+                const stationSessions = sessions.filter(s => s.stationId === key);
+                
+                html += `
+                <div class="bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 shadow-xl flex flex-col">
+                    <div class="${station.color} p-4 flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-white tracking-wide">${station.title}</h2>
+                        <button class="add-btn bg-white/20 hover:bg-white/30 transition-colors p-2 rounded-lg flex items-center gap-1 text-white text-sm font-semibold backdrop-blur-sm" data-station="${key}">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Add Player
+                        </button>
+                    </div>
+                    <div class="p-4 flex-1 flex flex-col gap-3 min-h-[200px] bg-slate-800/50">
+                `;
+
+                if (stationSessions.length === 0) {
+                    html += `
+                        <div class="flex-1 flex flex-col items-center justify-center text-slate-500 py-8">
+                            <i data-lucide="clock" class="w-8 h-8 mb-2 opacity-50"></i>
+                            <p>No active sessions</p>
+                        </div>
+                    `;
+                } else {
+                    stationSessions.forEach(session => {
+                        calcRevenue += session.price || 0;
+                        html += `
+                            <div class="session-card flex flex-col xl:flex-row items-start xl:items-center justify-between p-6 rounded-2xl border-2 transition-all gap-4" data-endtime="${session.endTime}">
+                                <div class="flex-1">
+                                    <p class="font-bold text-2xl md:text-3xl text-white mb-2">${session.playerName}</p>
+                                    <div class="flex flex-col gap-1.5 text-base text-slate-400">
+                                        <span class="flex items-center gap-2">
+                                            <i data-lucide="coins" class="w-4 h-4 text-yellow-500"></i>
+                                            <span class="font-medium text-slate-300">₹${session.price}</span> • ${session.planLabel}
+                                        </span>
+                                        <span class="flex items-center gap-2">
+                                            <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i>
+                                            Started at ${formatStartTime(session.startTime)}
+                                        </span>
+                                    </div>
+                                </div>
+                                
+                                <div class="flex items-center justify-between w-full xl:w-auto gap-6 bg-slate-900/60 p-4 rounded-xl border border-slate-700/50">
+                                    <div class="session-timer text-5xl md:text-6xl font-mono font-black tracking-wider" data-endtime="${session.endTime}">
+                                        00:00
+                                    </div>
+                                    <button class="delete-btn p-4 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-xl transition-all border border-transparent hover:border-red-900/50" data-id="${session.id}" title="Archive Session">
+                                        <i data-lucide="trash-2" class="w-8 h-8 pointer-events-none"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                html += `</div></div>`;
+            }
+
+            elements.stationsGrid.innerHTML = html;
+            totalRevenue = calcRevenue;
+            elements.revenueDisplay.innerText = `₹${totalRevenue}`;
+            lucide.createIcons();
+            
+            // Force immediate timer update after structural changes
+            updateTimers(); 
+        }
+
+        function renderHistory() {
+            if (historySessions.length === 0) {
+                elements.historyList.innerHTML = `
+                    <div class="flex flex-col items-center justify-center text-slate-500 py-12">
+                        <i data-lucide="history" class="w-12 h-12 mb-4 opacity-30"></i>
+                        <p>No archived sessions yet.</p>
+                    </div>
+                `;
+            } else {
+                elements.historyList.innerHTML = historySessions.map(session => {
+                    const stationTitle = STATIONS[session.stationId] ? STATIONS[session.stationId].title : 'Unknown Station';
+                    return `
+                        <div class="bg-slate-700/50 border border-slate-600 p-4 rounded-xl flex justify-between items-center hover:bg-slate-700 transition-colors">
+                            <div>
+                                <p class="text-white font-bold text-lg flex items-center gap-2">
+                                    ${session.playerName} 
+                                    <span class="text-xs font-normal px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-600">${stationTitle}</span>
+                                </p>
+                                <p class="text-slate-400 text-sm mt-1">
+                                    Started: ${formatDate(session.createdAt)} • ${session.planLabel} • <span class="text-green-400">₹${session.price}</span>
+                                </p>
+                            </div>
+                            <div class="text-slate-500 text-sm italic pr-2">
+                                Archived
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            lucide.createIcons();
+        }
+
+        // 2. Real-time Tick update for Timers only (Runs every 1 second)
+        function updateTimers() {
+            const now = Date.now();
+            
+            // Update Card Backgrounds
+            document.querySelectorAll('.session-card').forEach(card => {
+                const endTime = parseInt(card.dataset.endtime);
+                const remainingMs = endTime - now;
+                const isFinished = remainingMs <= 0;
+                const isWarning = remainingMs > 0 && remainingMs <= 5 * 60 * 1000;
+
+                // Reset
+                card.classList.remove('bg-red-900/20', 'border-red-500/80', 'animate-pulse-slow', 'bg-orange-900/20', 'border-orange-500/80', 'bg-slate-800', 'border-slate-600', 'shadow-lg');
+
+                if (isFinished) {
+                    card.classList.add('bg-red-900/20', 'border-red-500/80', 'animate-pulse-slow');
+                } else if (isWarning) {
+                    card.classList.add('bg-orange-900/20', 'border-orange-500/80');
+                } else {
+                    card.classList.add('bg-slate-800', 'border-slate-600', 'shadow-lg');
+                }
+            });
+
+            // Update Timer Text and Color
+            document.querySelectorAll('.session-timer').forEach(timer => {
+                const endTime = parseInt(timer.dataset.endtime);
+                const remainingMs = endTime - now;
+                const isFinished = remainingMs <= 0;
+                const isWarning = remainingMs > 0 && remainingMs <= 5 * 60 * 1000;
+
+                // Reset
+                timer.classList.remove('text-red-500', 'text-orange-400', 'text-emerald-400');
+                
+                if (isFinished) {
+                    timer.classList.add('text-red-500');
+                } else if (isWarning) {
+                    timer.classList.add('text-orange-400');
+                } else {
+                    timer.classList.add('text-emerald-400');
+                }
+
+                timer.innerText = formatTimeRemaining(endTime, now);
+            });
+        }
+
+        // --- Event Listeners and Handlers ---
+
+        // Authentication Events
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                showScreen('main');
+                setupFirestoreListener();
+                if(!timerInterval) timerInterval = setInterval(updateTimers, 1000);
+            } else {
+                // Auto-login anonymously in the background
+                try {
+                    await signInAnonymously(auth);
+                } catch (err) {
+                    console.error("Auto-Auth Error:", err);
+                    
+                    elements.loadingText.innerHTML = `
+                        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 mt-6 shadow-2xl text-left animate-in fade-in zoom-in-95 duration-300 max-w-lg w-full">
+                            <h2 class="text-2xl font-bold text-red-400 flex items-center gap-3 mb-4">
+                                <i data-lucide="alert-triangle" class="w-8 h-8"></i> Access Blocked
+                            </h2>
+                            <p class="text-slate-300 text-sm mb-4 leading-relaxed">
+                                Firebase is actively blocking the automatic background connection to your database. (Error Code: <code class="bg-slate-900 px-1.5 py-0.5 rounded text-red-300">${err.code}</code>)
+                            </p>
+                            <div class="bg-slate-900 rounded-xl p-4 mb-4 border border-slate-700">
+                                <h3 class="font-bold text-white mb-2 text-sm">How to fix this right now:</h3>
+                                <ol class="list-decimal pl-5 text-sm text-slate-300 space-y-2">
+                                    <li>Go to your <strong>Firebase Console</strong>.</li>
+                                    <li>Navigate to <strong>Authentication</strong> &rarr; <strong>Sign-in method</strong>.</li>
+                                    <li>Click on <strong>Anonymous</strong>, switch it to <strong class="text-green-400">Enable</strong>, and click Save.</li>
+                                    <li>Navigate to <strong>Authentication</strong> &rarr; <strong>Settings</strong> &rarr; <strong>Authorized domains</strong>.</li>
+                                    <li>Ensure <code class="bg-slate-800 px-1 rounded text-white">localhost</code> AND your current website URL are in the list.</li>
+                                </ol>
+                            </div>
+                            <button onclick="window.location.reload()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg">
+                                I fixed it, Reload App
+                            </button>
+                            <p class="text-xs text-slate-500 mt-4 break-words">Technical Details: ${err.message}</p>
+                        </div>
+                    `;
+                    
+                    elements.loadingText.parentElement.classList.remove('animate-pulse');
+                    lucide.createIcons();
+                }
+            }
+        });
+
+        // Firestore Setup
+        function setupFirestoreListener() {
+            const sessionsRef = collection(db, 'artifacts', appIdentifier, 'users', currentUser.uid, 'stall_sessions');
+            
+            unsubscribeSnapshot = onSnapshot(sessionsRef, 
+                (snapshot) => {
+                    const activeSessions = [];
+                    const archivedSessions = [];
+                    
+                    snapshot.forEach((doc) => {
+                        const data = doc.data();
+                        if (data.archived) {
+                            archivedSessions.push({ id: doc.id, ...data });
+                        } else {
+                            activeSessions.push({ id: doc.id, ...data });
+                        }
+                    });
+                    
+                    // Sort active sessions (ending soonest first)
+                    activeSessions.sort((a, b) => a.endTime - b.endTime);
+                    // Sort archived sessions (newest first)
+                    archivedSessions.sort((a, b) => b.createdAt - a.createdAt);
+                    
+                    sessions = activeSessions;
+                    historySessions = archivedSessions;
+                    
+                    renderStations();
+                    
+                    // If history modal is currently open, re-render it
+                    if (!modals.history.classList.contains('hidden')) {
+                        renderHistory();
+                    }
+                },
+                (err) => {
+                    console.error("Firestore Error:", err);
+                    if (err.code === 'permission-denied') {
+                        showError("Permission Denied. Please ensure Firestore rules allow read/write.");
+                    } else {
+                        showError("Failed to load sessions.");
+                    }
+                }
+            );
+        }
+
+        // Grid Button Actions (Add / Delete via Event Delegation)
+        elements.stationsGrid.addEventListener('click', async (e) => {
+            // Delete (Archive) Session
+            const delBtn = e.target.closest('.delete-btn');
+            if (delBtn) {
+                const sessionId = delBtn.dataset.id;
+                try {
+                    const docRef = doc(db, 'artifacts', appIdentifier, 'users', currentUser.uid, 'stall_sessions', sessionId);
+                    // Instead of deleting, mark it as archived so it shows in history
+                    await updateDoc(docRef, { archived: true });
+                } catch (err) {
+                    console.error("Error archiving session:", err);
+                    showError("Failed to archive session. Check Firestore rules.");
+                }
+                return;
+            }
+
+            // Open Add Modal
+            const addBtn = e.target.closest('.add-btn');
+            if (addBtn) {
+                selectedStationId = addBtn.dataset.station;
+                const station = STATIONS[selectedStationId];
+                
+                // Set Header
+                elements.modalAddHeader.className = `p-4 flex items-center gap-2 ${station.color}`;
+                elements.modalAddTitle.innerText = `New Session: ${station.title}`;
+                
+                // Build Plans Radio Buttons
+                elements.planOptions.innerHTML = station.plans.map((plan, index) => `
+                    <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all bg-slate-900 border-slate-700 hover:border-slate-500 plan-label">
+                        <div class="flex items-center gap-3">
+                            <input type="radio" name="plan" value="${index}" ${index === 0 ? 'checked' : ''} class="w-5 h-5 text-indigo-600 bg-slate-800 border-slate-600 focus:ring-indigo-500" />
+                            <span class="text-white font-medium">${plan.label}</span>
+                        </div>
+                        <span class="font-bold text-green-400">₹${plan.price}</span>
+                    </label>
+                `).join('');
+
+                // Add styling listeners for radios
+                document.querySelectorAll('input[name="plan"]').forEach(radio => {
+                    radio.addEventListener('change', (ev) => {
+                        document.querySelectorAll('.plan-label').forEach(lbl => {
+                            lbl.classList.remove('bg-indigo-600/20', 'border-indigo-500');
+                            lbl.classList.add('bg-slate-900', 'border-slate-700');
+                        });
+                        const selectedLabel = ev.target.closest('.plan-label');
+                        selectedLabel.classList.remove('bg-slate-900', 'border-slate-700');
+                        selectedLabel.classList.add('bg-indigo-600/20', 'border-indigo-500');
+                    });
+                });
+                // Trigger initial selection styling
+                document.querySelector('input[name="plan"]:checked').dispatchEvent(new Event('change'));
+
+                elements.playerName.value = '';
+                modals.add.classList.remove('hidden');
+                setTimeout(() => elements.playerName.focus(), 100);
+            }
+        });
+
+        // Close Modals
+        document.getElementById('btn-close-add').addEventListener('click', () => {
+            modals.add.classList.add('hidden');
+            selectedStationId = null;
+        });
+
+        document.getElementById('btn-close-revenue').addEventListener('click', () => {
+            modals.revenue.classList.add('hidden');
+        });
+
+        document.getElementById('btn-close-history').addEventListener('click', () => {
+            modals.history.classList.add('hidden');
+        });
+
+        // Open Secret Modals
+        document.getElementById('btn-secret-revenue').addEventListener('click', () => {
+            modals.revenue.classList.remove('hidden');
+        });
+
+        document.getElementById('btn-secret-history').addEventListener('click', () => {
+            renderHistory();
+            modals.history.classList.remove('hidden');
+        });
+
+        // Form Submission
+        document.getElementById('form-add-session').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !selectedStationId) return;
+            
+            const name = elements.playerName.value.trim();
+            if (!name) { alert("Please enter a player name."); return; }
+
+            const selectedPlanIndex = parseInt(document.querySelector('input[name="plan"]:checked').value);
+            const stationData = STATIONS[selectedStationId];
+            const plan = stationData.plans[selectedPlanIndex];
+            
+            const startTime = Date.now();
+            const endTime = startTime + plan.timeMs;
+            const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+
+            const newSession = {
+                stationId: selectedStationId,
+                playerName: name,
+                planLabel: plan.label,
+                price: plan.price,
+                startTime: startTime,
+                endTime: endTime,
+                createdAt: startTime,
+                archived: false // Initialize as false
+            };
+
+            try {
+                const docRef = doc(db, 'artifacts', appIdentifier, 'users', currentUser.uid, 'stall_sessions', sessionId);
+                await setDoc(docRef, newSession);
+                modals.add.classList.add('hidden');
+            } catch (err) {
+                console.error("Error adding session:", err);
+                showError("Failed to start session. Check Firestore rules.");
+            }
+        });
+
+        // Initialize Icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
